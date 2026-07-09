@@ -1,0 +1,36 @@
+[project]
+name = "flag-eigenflags"
+version = "0.1.0"
+description = "PCA eigen-decomposition of national flags — eigenflags visualization"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "matplotlib>=3.8",
+    "numpy>=1.26",
+    "pillow>=10.0",
+    "requests>=2.31",
+    "scikit-learn>=1.4",
+]
+
+[project.scripts]
+flag-eigenflags = "flag_eigenflags.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/flag_eigenflags"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.8",
+]
