@@ -4,6 +4,8 @@ PCA eigen-decomposition of national flags — the same idea as [eigenfaces](http
 
 Each flag is flattened into an RGB pixel vector, centered, and decomposed with PCA. The principal components ("eigenflags") are reshaped back into images so you can see the dominant patterns of variation: horizontal stripes, tricolors, Nordic crosses, central disks, and so on.
 
+![World Cup 2026 flag eigenflags — mean flag and top 16 principal components](examples/eigenflags.png)
+
 ## Features
 
 - Downloads flag images from [flagcdn.com](https://flagcdn.com)
@@ -42,10 +44,6 @@ uv run flag-eigenflags --output-dir ./my-run --n-show 20 --n-components 25
 uv run flag-eigenflags --title "My Custom Title"
 uv run python -m flag_eigenflags --help
 ```
-
-## Example
-
-See [`examples/eigenflags.png`](examples/eigenflags.png) for sample output from the World Cup 2026 team set.
 
 ## How to read the gallery
 
