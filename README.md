@@ -4,11 +4,26 @@ PCA eigen-decomposition of national flags — the same idea as [eigenfaces](http
 
 Each flag is flattened into an RGB pixel vector, centered, and decomposed with PCA. The principal components ("eigenflags") are reshaped back into images so you can see the dominant patterns of variation: horizontal stripes, tricolors, Nordic crosses, central disks, and so on.
 
-![World Cup 2026 flag eigenflags — mean flag and top 16 principal components](examples/eigenflags.png)
+![World Cup 2026 flag eigenflags — mean flag and top 16 principal components (equal weight)](examples/eigenflags.png)
 
-With `--weight-by-wins`, PCA up-weights nations by historical men's World Cup titles (`1.0 + log(1 + wins)`):
+### Win-weight scheme comparison
 
-![World Cup 2026 win-weighted flag eigenflags — champions' centroid and top 16 PCs](examples/eigenflags-weighted.png)
+Each panel uses the same 48 World Cup 2026 flags; only the per-nation PCA weights change. Compare the **mean flag** (top-left) across schemes — it shifts toward green/gold and tricolor patterns as winner emphasis increases.
+
+| Scheme | Formula | Gallery |
+|--------|---------|---------|
+| *(none)* | equal weight | ![Unweighted eigenflags](examples/eigenflags.png) |
+| `log` | `floor + log(1 + wins)` | ![Log win-weighted eigenflags](examples/eigenflags-log.png) |
+| `sqrt` | `floor + (sqrt(1 + wins) - 1)` | ![Sqrt win-weighted eigenflags](examples/eigenflags-sqrt.png) |
+| `linear` | `floor + wins` | ![Linear win-weighted eigenflags](examples/eigenflags-linear.png) |
+| `one_plus` | `1 + wins` | ![One-plus win-weighted eigenflags](examples/eigenflags-one_plus.png) |
+| `wins` | `max(floor, wins)` | ![Raw wins win-weighted eigenflags](examples/eigenflags-wins.png) |
+
+Default floor is `1.0` (`one_plus` ignores floor). Regenerate any panel with:
+
+```bash
+uv run flag-eigenflags --win-weight-scheme log    # or sqrt, linear, one_plus, wins
+```
 
 ## Features
 
