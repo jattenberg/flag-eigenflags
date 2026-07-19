@@ -16,7 +16,7 @@ With `--weight-by-wins`, PCA up-weights nations by historical men's World Cup ti
 - Runs PCA and saves a gallery PNG (mean flag + top eigenflags)
 - Exports per-country PC scores and variance metadata as JSON
 - Ships with all 48 FIFA World Cup 2026 qualified nations
-- Optional win-weighted PCA via `--weight-by-wins` (emphasizes nations with more men's World Cup titles)
+- Optional win-weighted PCA via `--weight-by-wins` or `--win-weight-scheme` (log, sqrt, linear, one_plus, wins)
 
 ## Requirements
 
@@ -52,17 +52,31 @@ uv run flag-eigenflags --output-dir ./output-weighted --weight-by-wins
 uv run python -m flag_eigenflags --help
 ```
 
-### Win-weighted PCA (`--weight-by-wins`)
+### Win-weighted PCA
 
-By default, every nation contributes equally to the mean flag and principal components. With `--weight-by-wins`, sample weights are:
+By default, every nation contributes equally to the mean flag and principal components. Enable weighting with either:
 
+- `--weight-by-wins` — shorthand for the dampened log scheme
+- `--win-weight-scheme {log,sqrt,linear,one_plus,wins}` — pick a transform explicitly
+
+Optional `--win-weight-floor` (default `1.0`) applies to all schemes except `one_plus`.
+
+| Scheme | Formula | Effect |
+|--------|---------|--------|
+| `log` | `floor + log(1 + wins)` | Dampened boost; default |
+| `sqrt` | `floor + (sqrt(1 + wins) - 1)` | Moderate boost |
+| `linear` | `floor + wins` | Strong linear boost |
+| `one_plus` | `1 + wins` | Ignores floor; never-winners weight 1 |
+| `wins` | `max(floor, wins)` | Raw title count with floor for never-winners |
+
+```bash
+uv run flag-eigenflags --weight-by-wins
+uv run flag-eigenflags --win-weight-scheme sqrt
+uv run flag-eigenflags --win-weight-scheme linear --win-weight-floor 0.5
+uv run flag-eigenflags --win-weight-scheme one_plus
 ```
-weight = 1.0 + log(1 + World Cup titles)
-```
 
-The floor of `1.0` keeps never-winners in the basis; multi-time champions (Brazil, Germany, Italy, etc.) are up-weighted. The weighted mean becomes a "champions' centroid" in color space, and PCs emphasize variance among historically successful nations.
-
-`pca_metadata.json` records `weighting_mode`, per-team `world_cup_wins`, and `sample_weights` when this flag is set.
+The weighted mean becomes a "champions' centroid" in color space, and PCs emphasize variance among historically successful nations. `pca_metadata.json` records `weighting_mode`, `win_weight_scheme`, `win_weight_formula`, `win_weight_floor`, per-team `world_cup_wins`, and `sample_weights`.
 
 **Caveats:** Only eight nations have ever won the men's World Cup. Weighting is illustrative — it shows how flag geometry shifts when history is used as a prior, not whether flag design predicts football success.
 
@@ -70,7 +84,7 @@ The floor of `1.0` keeps never-winners in the basis; multi-time champions (Brazi
 
 | Panel | Meaning |
 |-------|---------|
-| **Mean flag** | Average color layout across all flags (win-weighted when `--weight-by-wins` is set) |
+| **Mean flag** | Average color layout across all flags (win-weighted when a win-weight scheme is active) |
 | **PC1, PC2, …** | Orthogonal directions of maximum variance |
 | **% in title** | Share of total variance each component explains |
 

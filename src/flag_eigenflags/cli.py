@@ -6,7 +6,7 @@ import argparse
 from pathlib import Path
 
 from flag_eigenflags.core import DEFAULT_FLAG_SIZE, run_pipeline
-from flag_eigenflags.teams import WC2026_TEAMS
+from flag_eigenflags.teams import WC2026_TEAMS, WIN_WEIGHT_SCHEMES, WinWeightScheme
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -51,20 +51,47 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Custom gallery title (default: auto-generated)",
     )
-    parser.add_argument(
+    weight_group = parser.add_argument_group("win weighting")
+    weight_group.add_argument(
         "--weight-by-wins",
         action="store_true",
+        help="Enable win-weighted PCA using the log scheme (same as --win-weight-scheme log)",
+    )
+    weight_group.add_argument(
+        "--win-weight-scheme",
+        choices=WIN_WEIGHT_SCHEMES,
+        default=None,
         help=(
-            "Weight PCA by floor + log(1 + men's World Cup titles); "
-            "default is equal weight per nation"
+            "Transform men's World Cup titles into sample weights: "
+            "log (dampened), sqrt (moderate), linear (strong), "
+            "one_plus (1 + wins), wins (max(floor, wins))"
         ),
     )
+    weight_group.add_argument(
+        "--win-weight-floor",
+        type=float,
+        default=1.0,
+        help="Floor for log/sqrt/linear/wins schemes (default: 1.0; ignored by one_plus)",
+    )
     return parser
+
+
+def resolve_win_weight_scheme(
+    weight_by_wins: bool,
+    win_weight_scheme: WinWeightScheme | None,
+) -> WinWeightScheme | None:
+    """Resolve CLI flags into an active scheme or None for unweighted PCA."""
+    if win_weight_scheme is not None:
+        return win_weight_scheme
+    if weight_by_wins:
+        return "log"
+    return None
 
 
 def main(argv: list[str] | None = None) -> None:
     """Run the flag eigenflags pipeline from the command line."""
     args = build_parser().parse_args(argv)
+    scheme = resolve_win_weight_scheme(args.weight_by_wins, args.win_weight_scheme)
     run_pipeline(
         WC2026_TEAMS,
         args.output_dir,
@@ -73,7 +100,8 @@ def main(argv: list[str] | None = None) -> None:
         n_show=args.n_show,
         title=args.title
         or (f"World Cup 2026 Flag Eigenflags — {len(WC2026_TEAMS)} nations, top {args.n_show} PCs"),
-        weight_by_wins=args.weight_by_wins,
+        win_weight_scheme=scheme,
+        win_weight_floor=args.win_weight_floor,
     )
 
 

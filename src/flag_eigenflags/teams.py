@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from typing import Literal
 
 # Men's FIFA World Cup titles through 2022. Germany includes West Germany;
 # England uses gb-eng in WC2026_TEAMS.
@@ -16,6 +17,10 @@ WORLD_CUP_WINS: dict[str, int] = {
     "England": 1,
     "Spain": 1,
 }
+
+WinWeightScheme = Literal["log", "sqrt", "linear", "one_plus", "wins"]
+
+WIN_WEIGHT_SCHEMES: tuple[WinWeightScheme, ...] = ("log", "sqrt", "linear", "one_plus", "wins")
 
 # FIFA World Cup 2026 — 48 qualified nations → flagcdn.com ISO codes
 WC2026_TEAMS: list[tuple[str, str]] = [
@@ -70,10 +75,42 @@ WC2026_TEAMS: list[tuple[str, str]] = [
 ]
 
 
-def world_cup_win_weight(name: str, *, floor: float = 1.0) -> float:
+def world_cup_win_weight(
+    name: str,
+    *,
+    scheme: WinWeightScheme = "log",
+    floor: float = 1.0,
+) -> float:
     """Return PCA sample weight from historical World Cup wins.
 
-    Uses floor + log(1 + wins) so never-winners stay in the basis (floor > 0)
-    while multi-time champions are up-weighted.
+    Schemes (boost at zero wins unless noted):
+      - log: floor + log(1 + wins) — dampened; default
+      - sqrt: floor + (sqrt(1 + wins) - 1) — moderate boost
+      - linear: floor + wins — strong linear boost
+      - one_plus: 1 + wins — ignores floor; never-winners weight 1
+      - wins: max(floor, wins) — raw title count with floor for never-winners
     """
-    return floor + math.log1p(WORLD_CUP_WINS.get(name, 0))
+    wins = WORLD_CUP_WINS.get(name, 0)
+    if scheme == "log":
+        return floor + math.log1p(wins)
+    if scheme == "sqrt":
+        return floor + math.sqrt(1 + wins) - 1.0
+    if scheme == "linear":
+        return floor + wins
+    if scheme == "one_plus":
+        return 1.0 + wins
+    if scheme == "wins":
+        return max(floor, float(wins))
+    raise ValueError(f"unknown win weight scheme: {scheme!r}")
+
+
+def win_weight_formula(scheme: WinWeightScheme, floor: float) -> str:
+    """Human-readable weight formula for logging and metadata."""
+    formulas: dict[WinWeightScheme, str] = {
+        "log": f"{floor} + log(1 + wins)",
+        "sqrt": f"{floor} + (sqrt(1 + wins) - 1)",
+        "linear": f"{floor} + wins",
+        "one_plus": "1 + wins",
+        "wins": f"max({floor}, wins)",
+    }
+    return formulas[scheme]

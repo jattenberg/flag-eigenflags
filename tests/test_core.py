@@ -1,22 +1,64 @@
 """Tests for flag eigenflags core utilities."""
 
-import numpy as np
+import math
 
+import numpy as np
+import pytest
+
+from flag_eigenflags.cli import resolve_win_weight_scheme
 from flag_eigenflags.core import _fit_pca, component_to_image, load_flag_vector
 from flag_eigenflags.teams import world_cup_win_weight
+
+
+class TestResolveWinWeightScheme:
+    """Tests for CLI win-weight scheme resolution."""
+
+    def test_unweighted_by_default(self) -> None:
+        """No flags should leave PCA unweighted."""
+        assert resolve_win_weight_scheme(False, None) is None
+
+    def test_weight_by_wins_defaults_to_log(self) -> None:
+        """Legacy --weight-by-wins flag should map to log scheme."""
+        assert resolve_win_weight_scheme(True, None) == "log"
+
+    def test_explicit_scheme_overrides_boolean(self) -> None:
+        """--win-weight-scheme should win when both flags are set."""
+        assert resolve_win_weight_scheme(True, "sqrt") == "sqrt"
 
 
 class TestWorldCupWinWeight:
     """Tests for World Cup win weight helper."""
 
-    def test_winners_rank_above_never_winners(self) -> None:
-        """Multi-time champions should receive higher weights than zero-win nations."""
-        assert world_cup_win_weight("Brazil") > world_cup_win_weight("Spain")
-        assert world_cup_win_weight("Spain") > world_cup_win_weight("Japan")
+    def test_log_winners_rank_above_never_winners(self) -> None:
+        """Multi-time champions should receive higher log weights."""
+        assert world_cup_win_weight("Brazil", scheme="log") > world_cup_win_weight(
+            "Spain", scheme="log"
+        )
+        assert world_cup_win_weight("Spain", scheme="log") > world_cup_win_weight(
+            "Japan", scheme="log"
+        )
 
-    def test_never_winner_uses_floor(self) -> None:
+    def test_log_never_winner_uses_floor(self) -> None:
         """Never-winners should still have positive weight via the floor."""
-        assert world_cup_win_weight("Japan") == 1.0
+        assert world_cup_win_weight("Japan", scheme="log") == 1.0
+
+    @pytest.mark.parametrize(
+        ("scheme", "brazil", "japan"),
+        [
+            ("sqrt", 1.0 + math.sqrt(6) - 1.0, 1.0),
+            ("linear", 6.0, 1.0),
+            ("one_plus", 6.0, 1.0),
+            ("wins", 5.0, 1.0),
+        ],
+    )
+    def test_scheme_formulas(self, scheme: str, brazil: float, japan: float) -> None:
+        """Each scheme should apply its documented formula."""
+        assert world_cup_win_weight("Brazil", scheme=scheme) == pytest.approx(brazil)
+        assert world_cup_win_weight("Japan", scheme=scheme) == pytest.approx(japan)
+
+    def test_one_plus_ignores_floor(self) -> None:
+        """one_plus scheme should not add a configurable floor."""
+        assert world_cup_win_weight("Japan", scheme="one_plus", floor=99.0) == 1.0
 
 
 class TestFitPca:
