@@ -2,6 +2,21 @@
 
 from __future__ import annotations
 
+import math
+
+# Men's FIFA World Cup titles through 2022. Germany includes West Germany;
+# England uses gb-eng in WC2026_TEAMS.
+WORLD_CUP_WINS: dict[str, int] = {
+    "Brazil": 5,
+    "Germany": 4,
+    "Italy": 4,
+    "Argentina": 3,
+    "France": 2,
+    "Uruguay": 2,
+    "England": 1,
+    "Spain": 1,
+}
+
 # FIFA World Cup 2026 — 48 qualified nations → flagcdn.com ISO codes
 WC2026_TEAMS: list[tuple[str, str]] = [
     ("Algeria", "dz"),
@@ -53,3 +68,12 @@ WC2026_TEAMS: list[tuple[str, str]] = [
     ("Uruguay", "uy"),
     ("Uzbekistan", "uz"),
 ]
+
+
+def world_cup_win_weight(name: str, *, floor: float = 1.0) -> float:
+    """Return PCA sample weight from historical World Cup wins.
+
+    Uses floor + log(1 + wins) so never-winners stay in the basis (floor > 0)
+    while multi-time champions are up-weighted.
+    """
+    return floor + math.log1p(WORLD_CUP_WINS.get(name, 0))
