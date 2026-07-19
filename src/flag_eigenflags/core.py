@@ -12,7 +12,12 @@ import requests
 from PIL import Image
 from sklearn.decomposition import PCA
 
+from flag_eigenflags.teams import WORLD_CUP_WINS, world_cup_win_weight
+
 DEFAULT_FLAG_SIZE = (64, 96)  # height, width
+
+WEIGHTING_MODE_NONE = "none"
+WEIGHTING_MODE_WORLD_CUP_WINS_LOG = "world_cup_wins_log"
 
 
 @dataclass(frozen=True)
@@ -78,6 +83,44 @@ def fetch_flags(
     return names, paths
 
 
+def _normalize_sample_weights(weights: np.ndarray) -> np.ndarray:
+    """Scale weights so they sum to n (same scale as equal-weight PCA)."""
+    n = len(weights)
+    total = float(weights.sum())
+    if total <= 0:
+        raise ValueError("sample weights must sum to a positive value")
+    return weights * (n / total)
+
+
+def _fit_pca(
+    X: np.ndarray,
+    *,
+    n_components: int,
+    sample_weights: np.ndarray | None = None,
+) -> tuple[PCA, np.ndarray, np.ndarray, np.ndarray]:
+    """Fit PCA and return (model, mean vector, centered data, scores).
+
+    When sample_weights is None, uses the standard unweighted mean and SVD.
+    Otherwise uses a weighted mean and sqrt-scaled rows for the fit; scores
+    are projected from unscaled centered data.
+    """
+    if sample_weights is None:
+        x_mean = X.mean(axis=0)
+        x_centered = X - x_mean
+        pca = PCA(n_components=n_components, svd_solver="full")
+        scores = pca.fit_transform(x_centered)
+        return pca, x_mean, x_centered, scores
+
+    w_norm = _normalize_sample_weights(sample_weights.astype(np.float64))
+    x_mean = np.average(X, axis=0, weights=w_norm)
+    x_centered = X - x_mean
+    x_fit = x_centered * np.sqrt(w_norm[:, np.newaxis])
+    pca = PCA(n_components=n_components, svd_solver="full")
+    pca.fit(x_fit)
+    scores = x_centered @ pca.components_.T
+    return pca, x_mean, x_centered, scores
+
+
 def build_eigenflags_gallery(
     names: list[str],
     paths: list[Path],
@@ -87,14 +130,17 @@ def build_eigenflags_gallery(
     n_components: int = 20,
     n_show: int = 16,
     title: str | None = None,
+    sample_weights: np.ndarray | None = None,
+    weighting_mode: str = WEIGHTING_MODE_NONE,
 ) -> EigenflagsResult:
     """Run PCA and save mean flag + top eigenflags as a PNG gallery."""
     X = np.stack([load_flag_vector(path, flag_size) for path in paths])
-    x_mean = X.mean(axis=0)
-    x_centered = X - x_mean
-
-    pca = PCA(n_components=min(n_components, len(names) - 1), svd_solver="full")
-    scores = pca.fit_transform(x_centered)
+    n_pcs = min(n_components, len(names) - 1)
+    pca, x_mean, _x_centered, scores = _fit_pca(
+        X,
+        n_components=n_pcs,
+        sample_weights=sample_weights,
+    )
 
     height, width = flag_size
     mean_img = x_mean.reshape(height, width, 3)
@@ -120,10 +166,13 @@ def build_eigenflags_gallery(
         ax.axis("off")
 
     cum_var = np.cumsum(pca.explained_variance_ratio_)
-    gallery_title = title or (
+    default_title = (
         f"Flag Eigenflags — {len(names)} nations, "
         f"top {n_show} PCs explain {100 * cum_var[n_show - 1]:.1f}% variance"
     )
+    if weighting_mode == WEIGHTING_MODE_WORLD_CUP_WINS_LOG:
+        default_title += " (log win-weighted PCA)"
+    gallery_title = title or default_title
     fig.suptitle(gallery_title, fontsize=13, y=1.02)
     plt.tight_layout()
 
@@ -137,14 +186,18 @@ def build_eigenflags_gallery(
     plt.close(fig)
 
     metadata_path = data_dir / "pca_metadata.json"
-    metadata = {
+    metadata: dict = {
         "n_teams": len(names),
         "teams": names,
         "flag_size": list(flag_size),
+        "weighting_mode": weighting_mode,
         "explained_variance_ratio": pca.explained_variance_ratio_.tolist(),
         "cumulative_variance": cum_var.tolist(),
         "scores": {names[i]: scores[i, :10].tolist() for i in range(len(names))},
     }
+    if weighting_mode == WEIGHTING_MODE_WORLD_CUP_WINS_LOG and sample_weights is not None:
+        metadata["world_cup_wins"] = {name: WORLD_CUP_WINS.get(name, 0) for name in names}
+        metadata["sample_weights"] = {names[i]: float(sample_weights[i]) for i in range(len(names))}
     metadata_path.write_text(json.dumps(metadata, indent=2))
 
     return EigenflagsResult(
@@ -163,6 +216,7 @@ def run_pipeline(
     n_components: int = 20,
     n_show: int = 16,
     title: str | None = None,
+    weight_by_wins: bool = False,
 ) -> EigenflagsResult:
     """Download flags, run PCA, and write gallery + metadata."""
     print(f"Fetching {len(teams)} flags...")
@@ -172,6 +226,13 @@ def run_pipeline(
     if len(names) < 5:
         raise RuntimeError(f"Need at least 5 flags, got {len(names)}")
 
+    sample_weights: np.ndarray | None = None
+    weighting_mode = WEIGHTING_MODE_NONE
+    if weight_by_wins:
+        sample_weights = np.array([world_cup_win_weight(name) for name in names], dtype=np.float64)
+        weighting_mode = WEIGHTING_MODE_WORLD_CUP_WINS_LOG
+        print("Using log win-weighted PCA (floor + log(1 + World Cup titles))")
+
     result = build_eigenflags_gallery(
         names,
         paths,
@@ -180,6 +241,8 @@ def run_pipeline(
         n_components=n_components,
         n_show=n_show,
         title=title,
+        sample_weights=sample_weights,
+        weighting_mode=weighting_mode,
     )
     print(f"Saved eigenflags gallery → {result.gallery_path}")
     return result

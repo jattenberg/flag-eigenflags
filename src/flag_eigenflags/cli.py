@@ -51,6 +51,14 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Custom gallery title (default: auto-generated)",
     )
+    parser.add_argument(
+        "--weight-by-wins",
+        action="store_true",
+        help=(
+            "Weight PCA by floor + log(1 + men's World Cup titles); "
+            "default is equal weight per nation"
+        ),
+    )
     return parser
 
 
@@ -64,10 +72,8 @@ def main(argv: list[str] | None = None) -> None:
         n_components=args.n_components,
         n_show=args.n_show,
         title=args.title
-        or (
-            f"World Cup 2026 Flag Eigenflags — {len(WC2026_TEAMS)} nations, "
-            f"top {args.n_show} PCs"
-        ),
+        or (f"World Cup 2026 Flag Eigenflags — {len(WC2026_TEAMS)} nations, top {args.n_show} PCs"),
+        weight_by_wins=args.weight_by_wins,
     )
 
 
