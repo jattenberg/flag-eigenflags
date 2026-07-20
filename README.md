@@ -1,5 +1,10 @@
 # FLAG-EIGENFLAGS
 
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://docs.astral.sh/ruff/)
+[![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-0A66C2.svg)](https://jattenberg.github.io/flag-eigenflags/)
+
 PCA eigen-decomposition of national flags — the same idea as [eigenfaces](https://en.wikipedia.org/wiki/Eigenface), applied to vexillology.
 
 **Read the full write-up:** [Eigenflags: A Principal Component Tour of the 2026 World Cup](https://jattenberg.github.io/flag-eigenflags/) — scree analysis, a PC1/PC2 map of flag space, low-rank reconstructions, nearest-neighbor flag families, and the weighted-PCA story, with references.
