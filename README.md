@@ -2,6 +2,8 @@
 
 PCA eigen-decomposition of national flags — the same idea as [eigenfaces](https://en.wikipedia.org/wiki/Eigenface), applied to vexillology.
 
+**Read the full write-up:** [Eigenflags: A Principal Component Tour of the 2026 World Cup](https://jattenberg.github.io/flag-eigenflags/) — scree analysis, a PC1/PC2 map of flag space, low-rank reconstructions, nearest-neighbor flag families, and the weighted-PCA story, with references.
+
 Each flag is flattened into an RGB pixel vector, centered, and decomposed with PCA. The principal components ("eigenflags") are reshaped back into images so you can see the dominant patterns of variation: horizontal stripes, tricolors, Nordic crosses, central disks, and so on.
 
 ![World Cup 2026 flag eigenflags — mean flag and top 16 principal components (equal weight)](examples/eigenflags.png)

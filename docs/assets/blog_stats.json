@@ -1,0 +1,96 @@
+{
+  "n_flags": 48,
+  "n_pixels_per_flag": 18432,
+  "variance_pc1": 18.4,
+  "variance_pc2": 14.1,
+  "variance_top4": 52.7,
+  "variance_top16": 87.0,
+  "k_for_90pct": 19,
+  "pc_extremes": {
+    "PC1": {
+      "most_negative": [
+        "Portugal",
+        "Tunisia",
+        "Switzerland"
+      ],
+      "most_positive": [
+        "Japan",
+        "South Korea",
+        "England"
+      ]
+    },
+    "PC2": {
+      "most_negative": [
+        "Jordan",
+        "Cape Verde",
+        "New Zealand"
+      ],
+      "most_positive": [
+        "Canada",
+        "England",
+        "Japan"
+      ]
+    },
+    "PC3": {
+      "most_negative": [
+        "Cura\u00e7ao",
+        "Saudi Arabia",
+        "Cape Verde"
+      ],
+      "most_positive": [
+        "Croatia",
+        "Austria",
+        "Egypt"
+      ]
+    },
+    "PC4": {
+      "most_negative": [
+        "France",
+        "Mexico",
+        "Algeria"
+      ],
+      "most_positive": [
+        "Qatar",
+        "Germany",
+        "Turkey"
+      ]
+    }
+  },
+  "nearest_pairs": [
+    {
+      "pair": [
+        "Egypt",
+        "Iraq"
+      ],
+      "distance": 3.031
+    },
+    {
+      "pair": [
+        "Australia",
+        "New Zealand"
+      ],
+      "distance": 3.865
+    },
+    {
+      "pair": [
+        "Colombia",
+        "Ecuador"
+      ],
+      "distance": 7.382
+    },
+    {
+      "pair": [
+        "Netherlands",
+        "Paraguay"
+      ],
+      "distance": 10.11
+    },
+    {
+      "pair": [
+        "Croatia",
+        "Paraguay"
+      ],
+      "distance": 11.748
+    }
+  ]
+}
