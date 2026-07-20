@@ -144,7 +144,12 @@ def weighted_mean_comparison(X: np.ndarray, names: list[str], out: Path) -> None
     schemes: list[tuple[str, np.ndarray | None]] = [("unweighted", None)]
     for scheme in WIN_WEIGHT_SCHEMES:
         w = np.array(
-            [world_cup_win_weight(n, scheme=scheme, floor=1.0) for n in names],
+            [
+                world_cup_win_weight(
+                    n, scheme=scheme, floor=1.0, metric="championships"
+                )
+                for n in names
+            ],
             dtype=np.float64,
         )
         schemes.append((scheme, w))
@@ -155,7 +160,9 @@ def weighted_mean_comparison(X: np.ndarray, names: list[str], out: Path) -> None
         ax.imshow(mean.reshape(HEIGHT, WIDTH, 3))
         ax.set_title(label, fontsize=10)
         ax.axis("off")
-    fig.suptitle("Mean flag under each World Cup win-weight scheme", fontsize=12, y=1.05)
+    fig.suptitle(
+        "Mean flag under each championships weight scheme", fontsize=12, y=1.05
+    )
     fig.tight_layout()
     fig.savefig(out, dpi=150, bbox_inches="tight", facecolor="white")
     plt.close(fig)

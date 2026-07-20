@@ -10,21 +10,38 @@ Each flag is flattened into an RGB pixel vector, centered, and decomposed with P
 
 ### Win-weight scheme comparison
 
-Each panel uses the same 48 World Cup 2026 flags; only the per-nation PCA weights change. Compare the **mean flag** (top-left) across schemes — it shifts toward green/gold and tricolor patterns as winner emphasis increases.
+Each panel uses the same 48 World Cup 2026 flags; only the per-nation PCA weights change. Compare the **mean flag** (top-left) across schemes — and across metrics (`championships` vs `games`).
+
+#### Championships (titles through 2026)
+
+Default `--weight-metric`. Mass concentrates on the eight title winners (Spain now has 2).
 
 | Scheme | Formula | Gallery |
 |--------|---------|---------|
 | *(none)* | equal weight | ![Unweighted eigenflags](examples/eigenflags.png) |
-| `log` | `floor + log(1 + wins)` | ![Log win-weighted eigenflags](examples/eigenflags-log.png) |
-| `sqrt` | `floor + (sqrt(1 + wins) - 1)` | ![Sqrt win-weighted eigenflags](examples/eigenflags-sqrt.png) |
-| `linear` | `floor + wins` | ![Linear win-weighted eigenflags](examples/eigenflags-linear.png) |
-| `one_plus` | `1 + wins` | ![One-plus win-weighted eigenflags](examples/eigenflags-one_plus.png) |
-| `wins` | `max(floor, wins)` | ![Raw wins win-weighted eigenflags](examples/eigenflags-wins.png) |
+| `log` | `floor + log(1 + count)` | ![Log championships-weighted eigenflags](examples/eigenflags-log.png) |
+| `sqrt` | `floor + (sqrt(1 + count) - 1)` | ![Sqrt championships-weighted eigenflags](examples/eigenflags-sqrt.png) |
+| `linear` | `floor + count` | ![Linear championships-weighted eigenflags](examples/eigenflags-linear.png) |
+| `one_plus` | `1 + count` | ![One-plus championships-weighted eigenflags](examples/eigenflags-one_plus.png) |
+| `wins` | `max(floor, count)` | ![Raw championships-weighted eigenflags](examples/eigenflags-wins.png) |
+
+#### Match wins (all-time finals games through 2026)
+
+`--weight-metric games`. Spreads weight beyond champions — e.g. the Netherlands (32 match wins, 0 titles) gains influence.
+
+| Scheme | Formula | Gallery |
+|--------|---------|---------|
+| `log` | `floor + log(1 + count)` | ![Log games-weighted eigenflags](examples/eigenflags-games-log.png) |
+| `sqrt` | `floor + (sqrt(1 + count) - 1)` | ![Sqrt games-weighted eigenflags](examples/eigenflags-games-sqrt.png) |
+| `linear` | `floor + count` | ![Linear games-weighted eigenflags](examples/eigenflags-games-linear.png) |
+| `one_plus` | `1 + count` | ![One-plus games-weighted eigenflags](examples/eigenflags-games-one_plus.png) |
+| `wins` | `max(floor, count)` | ![Raw games-weighted eigenflags](examples/eigenflags-games-wins.png) |
 
 Default floor is `1.0` (`one_plus` ignores floor). Regenerate any panel with:
 
 ```bash
-uv run flag-eigenflags --win-weight-scheme log    # or sqrt, linear, one_plus, wins
+uv run flag-eigenflags --win-weight-scheme log                    # championships (default)
+uv run flag-eigenflags --win-weight-scheme log --weight-metric games
 ```
 
 ## Features
@@ -33,7 +50,7 @@ uv run flag-eigenflags --win-weight-scheme log    # or sqrt, linear, one_plus, w
 - Runs PCA and saves a gallery PNG (mean flag + top eigenflags)
 - Exports per-country PC scores and variance metadata as JSON
 - Ships with all 48 FIFA World Cup 2026 qualified nations
-- Optional win-weighted PCA via `--weight-by-wins` or `--win-weight-scheme` (log, sqrt, linear, one_plus, wins)
+- Optional win-weighted PCA via `--weight-by-wins` / `--win-weight-scheme`, with `--weight-metric championships|games`
 
 ## Requirements
 
@@ -73,29 +90,37 @@ uv run python -m flag_eigenflags --help
 
 By default, every nation contributes equally to the mean flag and principal components. Enable weighting with either:
 
-- `--weight-by-wins` — shorthand for the dampened log scheme
+- `--weight-by-wins` — shorthand for the dampened log scheme (championships by default)
 - `--win-weight-scheme {log,sqrt,linear,one_plus,wins}` — pick a transform explicitly
 
-Optional `--win-weight-floor` (default `1.0`) applies to all schemes except `one_plus`.
+Choose the success count with `--weight-metric`:
+
+| Metric | Count | Notes |
+|--------|-------|-------|
+| `championships` (default) | Men's World Cup titles through 2026 | Spain now has 2 (2010, 2026) |
+| `games` | All-time finals match wins through 2026 | FIFA/Wikipedia table; shootouts count as draws |
+
+`--weight-metric` is inert unless weighting is enabled. Optional `--win-weight-floor` (default `1.0`) applies to all schemes except `one_plus`.
 
 | Scheme | Formula | Effect |
 |--------|---------|--------|
-| `log` | `floor + log(1 + wins)` | Dampened boost; default |
-| `sqrt` | `floor + (sqrt(1 + wins) - 1)` | Moderate boost |
-| `linear` | `floor + wins` | Strong linear boost |
-| `one_plus` | `1 + wins` | Ignores floor; never-winners weight 1 |
-| `wins` | `max(floor, wins)` | Raw title count with floor for never-winners |
+| `log` | `floor + log(1 + count)` | Dampened boost; default |
+| `sqrt` | `floor + (sqrt(1 + count) - 1)` | Moderate boost |
+| `linear` | `floor + count` | Strong linear boost |
+| `one_plus` | `1 + count` | Ignores floor; zero-count nations weight 1 |
+| `wins` | `max(floor, count)` | Raw count with floor for zeros |
 
 ```bash
 uv run flag-eigenflags --weight-by-wins
 uv run flag-eigenflags --win-weight-scheme sqrt
+uv run flag-eigenflags --win-weight-scheme log --weight-metric games
 uv run flag-eigenflags --win-weight-scheme linear --win-weight-floor 0.5
 uv run flag-eigenflags --win-weight-scheme one_plus
 ```
 
-The weighted mean becomes a "champions' centroid" in color space, and PCs emphasize variance among historically successful nations. `pca_metadata.json` records `weighting_mode`, `win_weight_scheme`, `win_weight_formula`, `win_weight_floor`, per-team `world_cup_wins`, and `sample_weights`.
+Under championships, the weighted mean becomes a "champions' centroid"; under games, nations like the Netherlands (many match wins, no title) gain more mass. `pca_metadata.json` records `weight_metric`, `weighting_mode`, `win_weight_scheme`, `win_weight_formula`, `win_weight_floor`, per-team `world_cup_championships` and `world_cup_match_wins`, and `sample_weights`.
 
-**Caveats:** Only eight nations have ever won the men's World Cup. Weighting is illustrative — it shows how flag geometry shifts when history is used as a prior, not whether flag design predicts football success.
+**Caveats:** Only eight nations have ever won the men's World Cup. Weighting is illustrative — it shows how flag geometry shifts when history is used as a prior, not whether flag design predicts football success. Counts are frozen through the USA/Canada/Mexico 2026 final.
 
 ## How to read the gallery
 

@@ -6,7 +6,13 @@ import argparse
 from pathlib import Path
 
 from flag_eigenflags.core import DEFAULT_FLAG_SIZE, run_pipeline
-from flag_eigenflags.teams import WC2026_TEAMS, WIN_WEIGHT_SCHEMES, WinWeightScheme
+from flag_eigenflags.teams import (
+    WC2026_TEAMS,
+    WEIGHT_METRICS,
+    WIN_WEIGHT_SCHEMES,
+    WeightMetric,
+    WinWeightScheme,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -62,9 +68,18 @@ def build_parser() -> argparse.ArgumentParser:
         choices=WIN_WEIGHT_SCHEMES,
         default=None,
         help=(
-            "Transform men's World Cup titles into sample weights: "
+            "Transform World Cup success counts into sample weights: "
             "log (dampened), sqrt (moderate), linear (strong), "
-            "one_plus (1 + wins), wins (max(floor, wins))"
+            "one_plus (1 + count), wins (max(floor, count))"
+        ),
+    )
+    weight_group.add_argument(
+        "--weight-metric",
+        choices=WEIGHT_METRICS,
+        default="championships",
+        help=(
+            "Count used when weighting is enabled: championships (titles, default) "
+            "or games (all-time finals match wins through 2026). Inert if weighting is off"
         ),
     )
     weight_group.add_argument(
@@ -92,6 +107,7 @@ def main(argv: list[str] | None = None) -> None:
     """Run the flag eigenflags pipeline from the command line."""
     args = build_parser().parse_args(argv)
     scheme = resolve_win_weight_scheme(args.weight_by_wins, args.win_weight_scheme)
+    metric: WeightMetric = args.weight_metric
     run_pipeline(
         WC2026_TEAMS,
         args.output_dir,
@@ -102,6 +118,7 @@ def main(argv: list[str] | None = None) -> None:
         or (f"World Cup 2026 Flag Eigenflags — {len(WC2026_TEAMS)} nations, top {args.n_show} PCs"),
         win_weight_scheme=scheme,
         win_weight_floor=args.win_weight_floor,
+        win_weight_metric=metric,
     )
 
 

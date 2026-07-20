@@ -13,7 +13,9 @@ from PIL import Image
 from sklearn.decomposition import PCA
 
 from flag_eigenflags.teams import (
+    WORLD_CUP_MATCH_WINS,
     WORLD_CUP_WINS,
+    WeightMetric,
     WinWeightScheme,
     win_weight_formula,
     world_cup_win_weight,
@@ -24,10 +26,18 @@ DEFAULT_FLAG_SIZE = (64, 96)  # height, width
 WEIGHTING_MODE_NONE = "none"
 
 
-def world_cup_weighting_mode(scheme: WinWeightScheme) -> str:
-    """Metadata label for a win-weight scheme."""
-    return f"world_cup_wins_{scheme}"
+def world_cup_weighting_mode(
+    scheme: WinWeightScheme,
+    metric: WeightMetric = "championships",
+) -> str:
+    """Metadata label for a win-weight scheme and metric."""
+    family = "championships" if metric == "championships" else "match_wins"
+    return f"world_cup_{family}_{scheme}"
 
+
+def _weighting_title_label(scheme: WinWeightScheme, metric: WeightMetric) -> str:
+    kind = "championship" if metric == "championships" else "match-win"
+    return f"{scheme} {kind}-weighted PCA"
 
 @dataclass(frozen=True)
 class EigenflagsResult:
@@ -143,6 +153,7 @@ def build_eigenflags_gallery(
     weighting_mode: str = WEIGHTING_MODE_NONE,
     win_weight_scheme: WinWeightScheme | None = None,
     win_weight_floor: float | None = None,
+    win_weight_metric: WeightMetric | None = None,
 ) -> EigenflagsResult:
     """Run PCA and save mean flag + top eigenflags as a PNG gallery."""
     X = np.stack([load_flag_vector(path, flag_size) for path in paths])
@@ -181,8 +192,9 @@ def build_eigenflags_gallery(
         f"Flag Eigenflags — {len(names)} nations, "
         f"top {n_show} PCs explain {100 * cum_var[n_show - 1]:.1f}% variance"
     )
-    if weighting_mode != WEIGHTING_MODE_NONE:
-        default_title += f" ({weighting_mode.removeprefix('world_cup_wins_')} win-weighted PCA)"
+    if weighting_mode != WEIGHTING_MODE_NONE and win_weight_scheme is not None:
+        metric = win_weight_metric or "championships"
+        default_title += f" ({_weighting_title_label(win_weight_scheme, metric)})"
     gallery_title = title or default_title
     fig.suptitle(gallery_title, fontsize=13, y=1.02)
     plt.tight_layout()
@@ -207,8 +219,17 @@ def build_eigenflags_gallery(
         "scores": {names[i]: scores[i, :10].tolist() for i in range(len(names))},
     }
     if weighting_mode != WEIGHTING_MODE_NONE and sample_weights is not None:
-        metadata["world_cup_wins"] = {name: WORLD_CUP_WINS.get(name, 0) for name in names}
-        metadata["sample_weights"] = {names[i]: float(sample_weights[i]) for i in range(len(names))}
+        metric = win_weight_metric or "championships"
+        metadata["weight_metric"] = metric
+        metadata["world_cup_championships"] = {
+            name: WORLD_CUP_WINS.get(name, 0) for name in names
+        }
+        metadata["world_cup_match_wins"] = {
+            name: WORLD_CUP_MATCH_WINS.get(name, 0) for name in names
+        }
+        metadata["sample_weights"] = {
+            names[i]: float(sample_weights[i]) for i in range(len(names))
+        }
         if win_weight_scheme is not None:
             metadata["win_weight_scheme"] = win_weight_scheme
             metadata["win_weight_formula"] = win_weight_formula(
@@ -237,6 +258,7 @@ def run_pipeline(
     title: str | None = None,
     win_weight_scheme: WinWeightScheme | None = None,
     win_weight_floor: float = 1.0,
+    win_weight_metric: WeightMetric = "championships",
 ) -> EigenflagsResult:
     """Download flags, run PCA, and write gallery + metadata."""
     print(f"Fetching {len(teams)} flags...")
@@ -248,19 +270,26 @@ def run_pipeline(
 
     sample_weights: np.ndarray | None = None
     weighting_mode = WEIGHTING_MODE_NONE
+    active_metric: WeightMetric | None = None
     if win_weight_scheme is not None:
         if win_weight_floor <= 0 and win_weight_scheme in ("log", "sqrt", "linear", "wins"):
             raise ValueError("win_weight_floor must be positive for the selected scheme")
+        active_metric = win_weight_metric
         sample_weights = np.array(
             [
-                world_cup_win_weight(name, scheme=win_weight_scheme, floor=win_weight_floor)
+                world_cup_win_weight(
+                    name,
+                    scheme=win_weight_scheme,
+                    floor=win_weight_floor,
+                    metric=win_weight_metric,
+                )
                 for name in names
             ],
             dtype=np.float64,
         )
-        weighting_mode = world_cup_weighting_mode(win_weight_scheme)
+        weighting_mode = world_cup_weighting_mode(win_weight_scheme, win_weight_metric)
         formula = win_weight_formula(win_weight_scheme, win_weight_floor)
-        print(f"Using win-weighted PCA: {formula}")
+        print(f"Using {win_weight_metric}-weighted PCA: {formula}")
 
     result = build_eigenflags_gallery(
         names,
@@ -274,6 +303,7 @@ def run_pipeline(
         weighting_mode=weighting_mode,
         win_weight_scheme=win_weight_scheme,
         win_weight_floor=win_weight_floor if win_weight_scheme is not None else None,
+        win_weight_metric=active_metric,
     )
     print(f"Saved eigenflags gallery → {result.gallery_path}")
     return result

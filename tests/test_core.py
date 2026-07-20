@@ -6,8 +6,18 @@ import numpy as np
 import pytest
 
 from flag_eigenflags.cli import resolve_win_weight_scheme
-from flag_eigenflags.core import _fit_pca, component_to_image, load_flag_vector
-from flag_eigenflags.teams import world_cup_win_weight
+from flag_eigenflags.core import (
+    _fit_pca,
+    component_to_image,
+    load_flag_vector,
+    world_cup_weighting_mode,
+)
+from flag_eigenflags.teams import (
+    WC2026_TEAMS,
+    WORLD_CUP_MATCH_WINS,
+    WORLD_CUP_WINS,
+    world_cup_win_weight,
+)
 
 
 class TestResolveWinWeightScheme:
@@ -29,6 +39,11 @@ class TestResolveWinWeightScheme:
 class TestWorldCupWinWeight:
     """Tests for World Cup win weight helper."""
 
+    def test_spain_has_two_championships(self) -> None:
+        """Spain should count two titles after winning in 2026."""
+        assert WORLD_CUP_WINS["Spain"] == 2
+        assert world_cup_win_weight("Spain", scheme="wins", floor=1.0) == 2.0
+
     def test_log_winners_rank_above_never_winners(self) -> None:
         """Multi-time champions should receive higher log weights."""
         assert world_cup_win_weight("Brazil", scheme="log") > world_cup_win_weight(
@@ -41,6 +56,26 @@ class TestWorldCupWinWeight:
     def test_log_never_winner_uses_floor(self) -> None:
         """Never-winners should still have positive weight via the floor."""
         assert world_cup_win_weight("Japan", scheme="log") == 1.0
+
+    def test_games_metric_differs_from_championships(self) -> None:
+        """Match-win counts should produce different weights than titles."""
+        champ = world_cup_win_weight("Brazil", scheme="log", metric="championships")
+        games = world_cup_win_weight("Brazil", scheme="log", metric="games")
+        assert games > champ
+        assert WORLD_CUP_MATCH_WINS["Brazil"] == 79
+        assert WORLD_CUP_MATCH_WINS["Spain"] == 38
+
+    def test_games_never_winner_uses_floor(self) -> None:
+        """Zero match-win nations should still get the floor under log."""
+        assert world_cup_win_weight("Japan", scheme="log", metric="games") == pytest.approx(
+            1.0 + math.log1p(WORLD_CUP_MATCH_WINS["Japan"])
+        )
+        assert world_cup_win_weight("Uzbekistan", scheme="log", metric="games") == 1.0
+
+    def test_match_wins_cover_all_wc2026_teams(self) -> None:
+        """Every qualified nation should have an explicit match-win entry."""
+        for name, _iso in WC2026_TEAMS:
+            assert name in WORLD_CUP_MATCH_WINS
 
     @pytest.mark.parametrize(
         ("scheme", "brazil", "japan"),
@@ -59,6 +94,11 @@ class TestWorldCupWinWeight:
     def test_one_plus_ignores_floor(self) -> None:
         """one_plus scheme should not add a configurable floor."""
         assert world_cup_win_weight("Japan", scheme="one_plus", floor=99.0) == 1.0
+
+    def test_weighting_mode_includes_metric(self) -> None:
+        """Metadata mode strings should distinguish championships from games."""
+        assert world_cup_weighting_mode("log", "championships") == "world_cup_championships_log"
+        assert world_cup_weighting_mode("log", "games") == "world_cup_match_wins_log"
 
 
 class TestFitPca:

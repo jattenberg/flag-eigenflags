@@ -74,9 +74,9 @@ The first three pairs are genuine shared lineage; the last two are convergent de
 
 ## Importance weighting: a champions' prior
 
-The repository also implements **weighted PCA**: each nation's flag can contribute to the decomposition in proportion to its historical World Cup titles. Only eight nations have ever won, so this concentrates mass on Brazil (5), Germany (4), Italy (4)¹, Argentina (3), France (2), Uruguay (2), England (1), and Spain (1).
+The repository also implements **weighted PCA**: each nation's flag can contribute to the decomposition in proportion to historical football success. With `--weight-metric championships` (the default), mass concentrates on the eight title winners through 2026 — Brazil (5), Germany (4), Italy (4)¹, Argentina (3), France (2), Uruguay (2), Spain (2), and England (1). With `--weight-metric games`, weights use all-time finals match wins instead, so long-running near-misses like the Netherlands gain more influence without holding a title.
 
-Mechanically, the weighted fit computes the weighted mean (`sum(w_i * x_i) / sum(w_i)`), then scales each centered row by `sqrt(w_i)` before the SVD — equivalent to eigendecomposition of the weighted covariance matrix, the standard construction for weighted PCA [6]. The CLI exposes five weight transforms (`log`, `sqrt`, `linear`, `one_plus`, `wins`) plus a floor so never-winners keep nonzero weight.
+Mechanically, the weighted fit computes the weighted mean (`sum(w_i * x_i) / sum(w_i)`), then scales each centered row by `sqrt(w_i)` before the SVD — equivalent to eigendecomposition of the weighted covariance matrix, the standard construction for weighted PCA [6]. The CLI exposes five weight transforms (`log`, `sqrt`, `linear`, `one_plus`, `wins`) plus a floor so zero-count nations keep nonzero weight.
 
 The effect is easiest to see in the mean flag:
 
@@ -109,6 +109,7 @@ uv sync
 
 uv run flag-eigenflags                          # unweighted gallery
 uv run flag-eigenflags --win-weight-scheme wins # champions-weighted gallery
+uv run flag-eigenflags --win-weight-scheme log --weight-metric games
 uv run python scripts/blog_figures.py           # every figure in this post
 ```
 
